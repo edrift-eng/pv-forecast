@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { requestWidgetUpdate } from "react-native-android-widget";
 
 import { ScreenContainer } from "@/components/screen-container";
 import { SolarcastCard, COLORS } from "@/components/solarcast-card";
@@ -9,6 +10,7 @@ import { WidgetPreviewCard } from "@/components/widget-preview";
 import { SOLCAST_TOOLKIT_URL, type SolarForecast } from "@/lib/solcast";
 import { getSolarForecast } from "@/lib/solcast-service";
 import { loadLastForecast, loadSolarConfig, parseSolarConfig, saveSolarConfig } from "@/lib/solarcast-storage";
+import { renderSolarWidget } from "@/components/native-solar-widget";
 
 const EMPTY_FORECAST: SolarForecast = {
   today: { dateKey: "", label: "Today", kWh: 0, mood: "bright", moodLabel: "Awaiting setup", cloudOpacity: null, precipitation: null },
@@ -46,6 +48,18 @@ export default function HomeScreen() {
       await saveSolarConfig(config);
       const result = await getSolarForecast(config, { force: true });
       setForecast(result.forecast);
+      // App refreshes and widget refreshes share the same secure cache, but a
+      // launcher instance still needs an explicit redraw request. Render the
+      // already-fetched result into every supported provider without making
+      // three additional Solcast requests.
+      await Promise.all(
+        ["SolarCastSmall", "SolarCastMedium", "SolarCastLarge"].map((widgetName) =>
+          requestWidgetUpdate({
+            widgetName,
+            renderWidget: (info: any) => renderSolarWidget(info, result.forecast),
+          }),
+        ),
+      );
       setShowSetup(false);
       setMessage(result.fromCache ? "Showing your cached forecast to protect your Solcast quota." : "Forecast refreshed from Solcast.");
     } catch (error) {

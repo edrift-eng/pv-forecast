@@ -76,10 +76,17 @@ function Field({ label, value, onChangeText, placeholder, keyboardType = "defaul
 registerWidgetConfigurationScreen(WidgetConfigurationScreen);
 registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, renderWidget }) => {
   if (widgetAction === "WIDGET_DELETED") return;
+
+  // Android can display a newly-added provider before the headless JS task has
+  // finished opening SecureStore or contacting Solcast. Draw a fully opaque
+  // placeholder first so a slow headless task cannot leave a transparent tile.
+  renderWidget(renderSolarWidget(widgetInfo, emptyForecast()));
+
   const fallback = (await loadLastForecast()) ?? emptyForecast();
+  renderWidget(renderSolarWidget(widgetInfo, fallback));
+
   const config = await loadSolarConfig();
   if (!config) {
-    renderWidget(renderSolarWidget(widgetInfo, fallback));
     return;
   }
   try {
