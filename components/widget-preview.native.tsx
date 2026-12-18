@@ -1,28 +1,44 @@
-import { WidgetPreview } from "react-native-android-widget";
+import { StyleSheet, Text, View } from "react-native";
 
-import { emptyForecast, renderSolarWidget } from "@/components/native-solar-widget";
+import type { SolarForecast } from "@/lib/solcast";
+import { SolarcastCard, COLORS } from "@/components/solarcast-card";
 
-export function WidgetPreviewCard({ width = 330, height = 180 }: { width?: number; height?: number }) {
-  const forecast = emptyForecast();
-  forecast.today.kWh = 18.4;
-  forecast.today.moodLabel = "Big sunshine";
-  forecast.today.mood = "clear";
-  forecast.tomorrow.kWh = 12.7;
-  forecast.tomorrow.moodLabel = "Mixed sunshine";
-  forecast.tomorrow.mood = "mixed";
-  forecast.refreshedAt = new Date().toISOString();
+function previewForecast(): SolarForecast {
+  return {
+    today: { dateKey: "", label: "Today", kWh: 18.4, mood: "clear", moodLabel: "Big sunshine", cloudOpacity: null, precipitation: null },
+    tomorrow: { dateKey: "", label: "Tomorrow", kWh: 12.7, mood: "mixed", moodLabel: "Mixed sunshine", cloudOpacity: null, precipitation: null },
+    refreshedAt: new Date().toISOString(),
+  };
+}
+
+export function WidgetPreviewCard() {
+  const forecast = previewForecast();
   return (
-    <WidgetPreview
-      width={width}
-      height={height}
-      showBorder
-      highlightClickableAreas
-      renderWidget={({ width: previewWidth, height: previewHeight }) =>
-        renderSolarWidget(
-          { widgetName: "SolarCastWidget", widgetId: 0, width: previewWidth, height: previewHeight, screenInfo: { screenHeightDp: 800, screenWidthDp: 400, density: 1, densityDpi: 160, fontScale: 1 } },
-          forecast,
-        )
-      }
-    />
+    <View style={styles.previewShell}>
+      <View style={styles.widgetHeader}>
+        <Text style={styles.brand}>SOLARCAST</Text>
+        <Text style={styles.openHint}>↗</Text>
+      </View>
+      <View style={styles.cardsRow}>
+        <SolarcastCard forecast={forecast.today} compact />
+        <SolarcastCard forecast={forecast.tomorrow} compact />
+      </View>
+      <Text style={styles.updated}>Updated just now</Text>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({
+  previewShell: {
+    backgroundColor: COLORS.navy,
+    borderColor: COLORS.line,
+    borderRadius: 20,
+    borderWidth: 1,
+    padding: 12,
+  },
+  widgetHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 9 },
+  brand: { color: COLORS.sun, fontSize: 11, fontWeight: "900", letterSpacing: 1.2 },
+  openHint: { color: COLORS.mint, fontSize: 16 },
+  cardsRow: { flexDirection: "row", gap: 8, minHeight: 132 },
+  updated: { color: "#7890A8", fontSize: 10, marginTop: 8 },
+});
