@@ -1,3 +1,13 @@
+"use no memo";
+
+// This file builds a react-native-android-widget tree, which the library
+// walks by calling these functions directly -- there is no React renderer
+// and no hooks dispatcher. The React Compiler (experiments.reactCompiler)
+// rewrites components to call its memo-cache hook, so a compiled DayBlock
+// throws "Invalid hook call" everywhere except when renderWidget happened
+// to be called during another component's render. That left the launcher
+// widget transparent and made configure-save fail. Opt this module out of
+// the compiler and keep these as raw functions.
 import {
   FlexWidget,
   TextWidget,
@@ -37,6 +47,7 @@ function refreshedLabel(refreshedAt: string): string {
 }
 
 function DayBlock({ forecast, compact }: { forecast: DailyForecast; compact?: boolean }) {
+  "use no memo";
   const color = MOOD_COLOR[forecast.mood];
   return (
     <FlexWidget style={{ flex: 1, padding: compact ? 8 : 12, backgroundColor: "#142B42", borderRadius: 18 }}>
@@ -54,6 +65,7 @@ function DayBlock({ forecast, compact }: { forecast: DailyForecast; compact?: bo
 }
 
 export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast) {
+  "use no memo";
   const compact = info.width < 180 || info.height < 120;
   const tall = info.height >= 220;
   return (
@@ -76,8 +88,8 @@ export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast) {
         <TextWidget text="↗" style={{ color: "#83E3C1", fontSize: 16 }} />
       </FlexWidget>
       <FlexWidget style={{ flexDirection: tall ? "row" : "column", flex: 1, flexGap: compact ? 7 : 10, marginTop: 10 }}>
-        <DayBlock forecast={forecast.today} compact={compact} />
-        {!compact && <DayBlock forecast={forecast.tomorrow} compact={false} />}
+        {DayBlock({ forecast: forecast.today, compact })}
+        {!compact && DayBlock({ forecast: forecast.tomorrow, compact: false })}
       </FlexWidget>
       <TextWidget text={refreshedLabel(forecast.refreshedAt)} style={{ color: "#7890A8", fontSize: 10, marginTop: 9 }} />
     </FlexWidget>

@@ -136,12 +136,12 @@ registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, renderWidget }) => 
 });
 
 const styles = StyleSheet.create({
-  screen: { backgroundColor: "#0D1B2A", padding: 24, flexGrow: 1 },
+  screen: { backgroundColor: "#0D1B2A", padding: 24, paddingTop: 56, flexGrow: 1 },
   kicker: { color: "#FFD166", fontSize: 12, fontWeight: "800", letterSpacing: 2 },
   title: { color: "#F7F4EF", fontSize: 30, fontWeight: "900", marginTop: 10 },
   subtitle: { color: "#AAB7C8", fontSize: 14, lineHeight: 21, marginTop: 8, marginBottom: 18 },
   row: { flexDirection: "row", gap: 10 },
-  field: { marginBottom: 12, flex: 1 },
+  field: { marginBottom: 12 },
   halfField: { flex: 1 },
   label: { color: "#AAB7C8", fontSize: 11, fontWeight: "700", marginBottom: 6 },
   input: { backgroundColor: "#142B42", borderColor: "#27415B", borderRadius: 12, borderWidth: 1, color: "#F7F4EF", paddingHorizontal: 13, paddingVertical: 12 },
