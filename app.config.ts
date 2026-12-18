@@ -1,6 +1,7 @@
 // Load environment variables with proper priority (system > .env)
 import "./scripts/load-env.js";
 import type { ExpoConfig } from "expo/config";
+import type { WithAndroidWidgetsParams } from "react-native-android-widget";
 
 // Bundle ID format: space.manus.<project_name_dots>.<timestamp>
 // e.g., "my-app" created at 2024-01-15 10:30:45 -> "space.manus.my.app.t20240115103045"
@@ -59,6 +60,51 @@ const publicRuntime = {
   apiBaseUrl: process.env.EXPO_PUBLIC_API_BASE_URL ?? "",
 };
 
+const widgetConfig: WithAndroidWidgetsParams = {
+  widgets: [
+    {
+      name: "SolarCastSmall",
+      label: "SolarCast · Small",
+      description: "Today’s solar production at a glance",
+      minWidth: "110dp",
+      minHeight: "110dp",
+      targetCellWidth: 2,
+      targetCellHeight: 2,
+      maxResizeWidth: "220dp",
+      maxResizeHeight: "220dp",
+      resizeMode: "horizontal|vertical",
+      widgetFeatures: "reconfigurable|configuration_optional",
+      updatePeriodMillis: 3600000,
+    },
+    {
+      name: "SolarCastMedium",
+      label: "SolarCast · Medium",
+      description: "Today and tomorrow’s solar production",
+      minWidth: "250dp",
+      minHeight: "110dp",
+      targetCellWidth: 4,
+      targetCellHeight: 2,
+      maxResizeWidth: "420dp",
+      maxResizeHeight: "220dp",
+      resizeMode: "horizontal|vertical",
+      widgetFeatures: "reconfigurable|configuration_optional",
+      updatePeriodMillis: 3600000,
+    },
+    {
+      name: "SolarCastLarge",
+      label: "SolarCast · Large",
+      description: "A fuller solar and weather forecast",
+      minWidth: "250dp",
+      minHeight: "250dp",
+      targetCellWidth: 4,
+      targetCellHeight: 4,
+      resizeMode: "horizontal|vertical",
+      widgetFeatures: "reconfigurable|configuration_optional",
+      updatePeriodMillis: 3600000,
+    },
+  ],
+};
+
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
@@ -107,6 +153,7 @@ const config: ExpoConfig = {
   plugins: [
     "expo-asset",
     "expo-router",
+    ["react-native-android-widget", widgetConfig],
     [
       "expo-audio",
       {
