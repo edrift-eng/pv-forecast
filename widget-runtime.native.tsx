@@ -7,45 +7,79 @@ import {
 } from "react-native-android-widget";
 
 import { emptyForecast, renderSolarWidget } from "@/components/native-solar-widget";
+import type { SolarForecast } from "@/lib/solcast";
 import { getSolarForecast } from "@/lib/solcast-service";
 import { loadLastForecast, loadSolarConfig, parseSolarConfig, saveSolarConfig } from "@/lib/solarcast-storage";
+
+const WIDGET_NAMES = ["SolarCastSmall", "SolarCastMedium", "SolarCastLarge"];
+
+// Redraw every placed SolarCast widget with an already-fetched forecast.
+//
+// The render callback must be synchronous: requestWidgetUpdate does not wait
+// for its per-widget callbacks (it fires them from forEach), so an async
+// renderWidget that fetches first can still be in flight when the caller
+// moves on -- in the configuration screen that meant setResult("ok") closed
+// the activity before the forecast was ever drawn, leaving the placeholder
+// on the home screen. Fetch first, then render synchronously, then yield a
+// tick so the library's queued draw calls run before we return.
+async function updateAllWidgets(forecast: SolarForecast): Promise<void> {
+  await Promise.all(
+    WIDGET_NAMES.map((widgetName) =>
+      requestWidgetUpdate({
+        widgetName,
+        renderWidget: (info: any) => renderSolarWidget(info, forecast),
+      }),
+    ),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 50));
+}
 
 function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any) {
   const [apiKey, setApiKey] = useState("");
   const [rooftopResourceId, setRooftopResourceId] = useState("");
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    void loadSolarConfig().then((config) => {
-      if (!config) return;
-      setApiKey(config.apiKey);
-      setRooftopResourceId(config.rooftopResourceId);
-    });
+    void (async () => {
+      const [config, cached] = await Promise.all([
+        loadSolarConfig().catch(() => null),
+        loadLastForecast().catch(() => null),
+      ]);
+      if (config) {
+        setApiKey(config.apiKey);
+        setRooftopResourceId(config.rooftopResourceId);
+      }
+      // Draw once, with real data if we have it. This used to run in the
+      // render body with emptyForecast(), so every keystroke and every
+      // status message redrew the placeholder over the widget.
+      renderWidget(renderSolarWidget(widgetInfo, cached ?? emptyForecast()));
+    })();
+    // renderWidget/widgetInfo are stable for this configuration session.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const save = async () => {
+    if (busy) return;
+    setBusy(true);
+    setMessage("Saved. Fetching your forecast…");
     try {
       const config = parseSolarConfig({ apiKey, rooftopResourceId });
       await saveSolarConfig(config);
-      setMessage("Saved. Refreshing your widget…");
-      await requestWidgetUpdate({
-        widgetName: widgetInfo.widgetName,
-        renderWidget: async (info: any) => {
-          try {
-            const result = await getSolarForecast(config, { force: true });
-            return renderSolarWidget(info, result.forecast);
-          } catch {
-            return renderSolarWidget(info, (await loadLastForecast()) ?? emptyForecast());
-          }
-        },
-      });
+      // Fetch before drawing or closing anything. If this throws there is
+      // no cached forecast to fall back on, so stay on this screen and show
+      // why instead of closing onto a placeholder that never fills in.
+      const result = await getSolarForecast(config, { force: true });
+      // Synchronous draw of this exact widget, then every other size.
+      renderWidget(renderSolarWidget(widgetInfo, result.forecast));
+      await updateAllWidgets(result.forecast);
       setResult("ok");
     } catch (error) {
+      setBusy(false);
       setMessage(error instanceof Error ? error.message : "Could not save settings.");
     }
   };
 
-  renderWidget(renderSolarWidget(widgetInfo, emptyForecast()));
   return (
     <ScrollView contentContainerStyle={styles.screen}>
       <Text style={styles.kicker}>SOLARCAST SETUP</Text>
@@ -54,8 +88,8 @@ function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any)
       <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your key" secure />
       <Field label="Home PV rooftop resource ID" value={rooftopResourceId} onChangeText={setRooftopResourceId} placeholder="e.g. abc123..." />
       {!!message && <Text style={styles.message}>{message}</Text>}
-      <Pressable onPress={() => void save()} style={styles.button}>
-        <Text style={styles.buttonText}>SAVE & REFRESH</Text>
+      <Pressable onPress={() => void save()} disabled={busy} style={styles.button}>
+        <Text style={styles.buttonText}>{busy ? "FETCHING FORECAST…" : "SAVE & REFRESH"}</Text>
       </Pressable>
       <Pressable onPress={() => setResult("cancel")} style={styles.cancel}>
         <Text style={styles.cancelText}>Cancel</Text>
@@ -80,12 +114,16 @@ registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, renderWidget }) => 
   // Android can display a newly-added provider before the headless JS task has
   // finished opening SecureStore or contacting Solcast. Draw a fully opaque
   // placeholder first so a slow headless task cannot leave a transparent tile.
+  // (This handler is registered from index.ts, the JS entry point, so it
+  // actually runs for launcher-initiated updates.)
   renderWidget(renderSolarWidget(widgetInfo, emptyForecast()));
 
-  const fallback = (await loadLastForecast()) ?? emptyForecast();
+  // A SecureStore failure must not kill the handler before it can draw
+  // whatever it does have.
+  const fallback = (await loadLastForecast().catch(() => null)) ?? emptyForecast();
   renderWidget(renderSolarWidget(widgetInfo, fallback));
 
-  const config = await loadSolarConfig();
+  const config = await loadSolarConfig().catch(() => null);
   if (!config) {
     return;
   }
