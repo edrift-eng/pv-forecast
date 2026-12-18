@@ -28,4 +28,9 @@ describe("Solcast forecast aggregation", () => {
   it("treats wet forecasts as stormy even when cloud opacity is missing", () => {
     expect(classifyMood(null, 1.2, 0, 5)).toEqual({ mood: "stormy", moodLabel: "Rainy outlook" });
   });
+
+  it("derives a sunshine mood from production when weather data is unavailable", () => {
+    expect(classifyMood(null, null, 24, 5)).toEqual({ mood: "clear", moodLabel: "Big sunshine" });
+    expect(classifyMood(null, null, 3.5, 5)).toEqual({ mood: "cloudy", moodLabel: "Lower production" });
+  });
 });

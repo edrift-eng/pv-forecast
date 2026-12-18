@@ -94,6 +94,14 @@ export function classifyMood(
   if (cloudOpacity !== null && cloudOpacity <= 0.2) {
     return { mood: "clear", moodLabel: "Big sunshine" };
   }
+  if (cloudOpacity === null && precipitation === null) {
+    const equivalentSunHours = capacityKw > 0 ? kWh / capacityKw : 0;
+    if (equivalentSunHours >= 4.5) return { mood: "clear", moodLabel: "Big sunshine" };
+    if (equivalentSunHours >= 3) return { mood: "bright", moodLabel: "Bright production" };
+    if (equivalentSunHours >= 1.5) return { mood: "mixed", moodLabel: "Mixed sunshine" };
+    if (equivalentSunHours >= 0.6) return { mood: "cloudy", moodLabel: "Lower production" };
+    return { mood: "stormy", moodLabel: "Very low production" };
+  }
   return { mood: "bright", moodLabel: "Bright production" };
 }
 
@@ -182,22 +190,16 @@ async function fetchForecast(
 }
 
 export async function fetchSolarForecast(config: SolarConfig): Promise<SolarForecast> {
-  const [powerRecords, weatherRecords] = await Promise.all([
-    fetchForecast("/data/forecast/rooftop_pv_power", config, {
-      output_parameters: "pv_power_rooftop",
-      latitude: config.latitude,
-      longitude: config.longitude,
-      capacity: config.capacityKw,
-      tilt: config.tilt,
-      azimuth: config.azimuth,
-    }),
-    fetchForecast("/data/forecast/radiation_and_weather", config, {
-      output_parameters: "cloud_opacity,weather_type,precipitation_rate",
-      latitude: config.latitude,
-      longitude: config.longitude,
-      tilt: config.tilt,
-      azimuth: config.azimuth,
-    }),
-  ]);
-  return aggregateForecasts(powerRecords, weatherRecords, new Date(), config.capacityKw);
+  const powerRecords = await fetchForecast("/data/forecast/rooftop_pv_power", config, {
+    output_parameters: "pv_power_rooftop",
+    latitude: config.latitude,
+    longitude: config.longitude,
+    capacity: config.capacityKw,
+    tilt: config.tilt,
+    azimuth: config.azimuth,
+  });
+  // The rooftop PV endpoint is available on free plans. Weather/radiation is
+  // an optional paid entitlement, so production-based iconography is used
+  // when that endpoint is not available.
+  return aggregateForecasts(powerRecords, [], new Date(), config.capacityKw);
 }

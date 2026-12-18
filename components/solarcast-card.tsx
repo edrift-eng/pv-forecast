@@ -48,7 +48,7 @@ export function SolarcastCard({ forecast, compact = false }: Props) {
       {!compact && (
         <View style={styles.weatherRow}>
           <Text style={styles.weatherText}>
-            {forecast.cloudOpacity === null ? "Weather data pending" : `${Math.round(forecast.cloudOpacity * 100)}% cloud cover`}
+            {forecast.cloudOpacity === null ? "Production-based outlook" : `${Math.round(forecast.cloudOpacity * 100)}% cloud cover`}
           </Text>
           <View style={[styles.dot, { backgroundColor: color }]} />
           <Text style={styles.weatherText}>Solcast estimate</Text>

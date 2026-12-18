@@ -81,7 +81,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.hero}>
-          <Text style={styles.eyebrow}>YOUR ROOF, TOMORROW’S WEATHER</Text>
+          <Text style={styles.eyebrow}>YOUR ROOF, TOMORROW’S SUNSHINE</Text>
           <Text style={styles.title}>Know when your roof will shine.</Text>
           <Text style={styles.subtitle}>A playful solar forecast that lives on your home screen and updates every hour.</Text>
         </View>
@@ -118,7 +118,7 @@ export default function HomeScreen() {
           <View style={styles.setupCard}>
             <Text style={styles.setupKicker}>WIDGET CONFIGURATION</Text>
             <Text style={styles.setupTitle}>Connect your Solcast forecast.</Text>
-            <Text style={styles.setupCopy}>Your key is stored securely on this device. Location and system size are required for a meaningful kWh estimate.</Text>
+            <Text style={styles.setupCopy}>Your key is stored securely on this device. Location and system size are required for a meaningful kWh estimate. SolarCast uses the free-plan rooftop forecast and derives its sunshine icons from expected production.</Text>
             <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your API key" secure />
             <View style={styles.formRow}>
               <Field label="Latitude" value={latitude} onChangeText={setLatitude} placeholder="-33.8567" keyboardType="numeric" />

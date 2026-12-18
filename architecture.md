@@ -18,7 +18,7 @@ The app config registers one provider named `SolarCastWidget` with the Android w
 
 ## Data flow
 
-The configuration activity collects the Solcast API key, latitude, longitude, PV capacity in kW, and optional tilt/azimuth. The API key is stored with Expo SecureStore. On `WIDGET_ADDED`, `WIDGET_UPDATE`, or `WIDGET_RESIZED`, the headless widget task reads configuration, calls Solcast rooftop PV power and radiation/weather endpoints for 48 hourly periods, aggregates today and tomorrow, and renders the matching responsive widget. The provider’s `updatePeriodMillis` is 3,600,000 ms; Android may batch background widget work, so the app labels the refresh as hourly rather than promising an exact wall-clock tick.
+The configuration activity collects the Solcast API key, latitude, longitude, PV capacity in kW, and optional tilt/azimuth. The API key is stored with Expo SecureStore. On `WIDGET_ADDED`, `WIDGET_UPDATE`, or `WIDGET_RESIZED`, the headless widget task reads configuration, calls the free-plan-compatible Solcast rooftop PV power endpoint for 48 hourly periods, aggregates today and tomorrow, and renders the matching responsive widget. Production-based sunshine moods are used when the optional radiation/weather entitlement is unavailable. The provider’s `updatePeriodMillis` is 3,600,000 ms; Android may batch background widget work, so the app labels the refresh as hourly rather than promising an exact wall-clock tick.
 
 A widget root uses `OPEN_URI` with the Solcast Toolkit URL, so a short press opens the external Toolkit directly. Long-press reconfiguration is supplied by the Android provider configuration activity and is available from the launcher’s widget configuration affordance.
 
