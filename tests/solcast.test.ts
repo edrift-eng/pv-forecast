@@ -33,4 +33,17 @@ describe("Solcast forecast aggregation", () => {
     expect(classifyMood(null, null, 24, 5)).toEqual({ mood: "clear", moodLabel: "Big sunshine" });
     expect(classifyMood(null, null, 3.5, 5)).toEqual({ mood: "cloudy", moodLabel: "Lower production" });
   });
+
+  it("sums hobbyist 30-minute pv_estimate intervals into daily kWh", () => {
+    const result = aggregateForecasts(
+      [
+        { period_end: "2026-12-18T01:00:00.000Z", pv_estimate: 4 },
+        { period_end: "2026-12-18T01:30:00.000Z", pv_estimate: 2 },
+      ],
+      [],
+      new Date("2026-12-18T12:00:00.000Z"),
+    );
+
+    expect(result.today.kWh).toBe(3);
+  });
 });

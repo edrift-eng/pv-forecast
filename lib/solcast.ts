@@ -3,17 +3,14 @@ export const SOLCAST_TOOLKIT_URL = "https://toolkit.solcast.com.au/";
 
 export type SolarConfig = {
   apiKey: string;
-  latitude: number;
-  longitude: number;
-  capacityKw: number;
-  tilt?: number;
-  azimuth?: number;
+  rooftopResourceId: string;
 };
 
 type ForecastRecord = {
   period_end?: string;
   period?: string;
   pv_power_rooftop?: number;
+  pv_estimate?: number;
   cloud_opacity?: number;
   weather_type?: number | string;
   precipitation_rate?: number;
@@ -67,8 +64,8 @@ function addDays(base: Date, days: number): Date {
   return next;
 }
 
-function periodHours(period?: string): number {
-  const minutes = Number(period?.match(/^PT(\d+)M$/)?.[1] ?? 60);
+function periodHours(period?: string, fallbackMinutes = 60): number {
+  const minutes = Number(period?.match(/^PT(\d+)M$/)?.[1] ?? fallbackMinutes);
   return minutes / 60;
 }
 
@@ -121,8 +118,9 @@ export function aggregateForecasts(
     const key = recordDateKey(record);
     const day = key ? byDay.get(key) : undefined;
     if (!day) continue;
-    const powerKw = Number(record.pv_power_rooftop ?? 0);
-    if (Number.isFinite(powerKw)) day.kWh += Math.max(0, powerKw) * periodHours(record.period);
+    const isHobbyistEstimate = record.pv_estimate !== undefined;
+    const powerKw = Number(record.pv_estimate ?? record.pv_power_rooftop ?? 0);
+    if (Number.isFinite(powerKw)) day.kWh += Math.max(0, powerKw) * periodHours(record.period, isHobbyistEstimate ? 30 : 60);
   }
 
   for (const record of weatherRecords) {
@@ -163,9 +161,6 @@ async function fetchForecast(
 ): Promise<ForecastRecord[]> {
   const query = new URLSearchParams({
     format: "json",
-    hours: "48",
-    period: "PT60M",
-    time_zone: "longitudinal",
     ...Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)])),
   });
   const response = await fetch(`${SOLCAST_BASE_URL}${path}?${query.toString()}`, {
@@ -190,16 +185,12 @@ async function fetchForecast(
 }
 
 export async function fetchSolarForecast(config: SolarConfig): Promise<SolarForecast> {
-  const powerRecords = await fetchForecast("/data/forecast/rooftop_pv_power", config, {
-    output_parameters: "pv_power_rooftop",
-    latitude: config.latitude,
-    longitude: config.longitude,
-    capacity: config.capacityKw,
-    tilt: config.tilt,
-    azimuth: config.azimuth,
-  });
-  // The rooftop PV endpoint is available on free plans. Weather/radiation is
-  // an optional paid entitlement, so production-based iconography is used
-  // when that endpoint is not available.
-  return aggregateForecasts(powerRecords, [], new Date(), config.capacityKw);
+  const powerRecords = await fetchForecast(
+    `/rooftop_sites/${encodeURIComponent(config.rooftopResourceId)}/forecasts`,
+    config,
+    {},
+  );
+  // Hobbyist accounts use a registered rooftop resource. Weather/radiation
+  // and location-based commercial endpoints are not part of this free plan.
+  return aggregateForecasts(powerRecords, [], new Date());
 }

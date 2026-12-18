@@ -12,7 +12,7 @@ type CacheMeta = {
 };
 
 function fingerprint(config: SolarConfig): string {
-  return [config.apiKey, config.latitude, config.longitude, config.capacityKw, config.tilt ?? "", config.azimuth ?? ""].join("|");
+  return [config.apiKey, config.rooftopResourceId].join("|");
 }
 
 function localDateKey(now: number): string {

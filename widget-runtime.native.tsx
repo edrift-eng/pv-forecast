@@ -12,28 +12,20 @@ import { loadLastForecast, loadSolarConfig, parseSolarConfig, saveSolarConfig } 
 
 function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any) {
   const [apiKey, setApiKey] = useState("");
-  const [latitude, setLatitude] = useState("-33.8567");
-  const [longitude, setLongitude] = useState("151.2152");
-  const [capacityKw, setCapacityKw] = useState("5");
-  const [tilt, setTilt] = useState("");
-  const [azimuth, setAzimuth] = useState("");
+  const [rooftopResourceId, setRooftopResourceId] = useState("");
   const [message, setMessage] = useState("");
 
   useEffect(() => {
     void loadSolarConfig().then((config) => {
       if (!config) return;
       setApiKey(config.apiKey);
-      setLatitude(String(config.latitude));
-      setLongitude(String(config.longitude));
-      setCapacityKw(String(config.capacityKw));
-      setTilt(config.tilt === undefined ? "" : String(config.tilt));
-      setAzimuth(config.azimuth === undefined ? "" : String(config.azimuth));
+      setRooftopResourceId(config.rooftopResourceId);
     });
   }, []);
 
   const save = async () => {
     try {
-      const config = parseSolarConfig({ apiKey, latitude, longitude, capacityKw, tilt, azimuth });
+      const config = parseSolarConfig({ apiKey, rooftopResourceId });
       await saveSolarConfig(config);
       setMessage("Saved. Refreshing your widget…");
       await requestWidgetUpdate({
@@ -58,17 +50,9 @@ function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any)
     <ScrollView contentContainerStyle={styles.screen}>
       <Text style={styles.kicker}>SOLARCAST SETUP</Text>
       <Text style={styles.title}>Tune your sunshine.</Text>
-      <Text style={styles.subtitle}>Your API key stays on this device. Location and capacity let Solcast calculate kWh instead of only sunlight.</Text>
+      <Text style={styles.subtitle}>Your API key stays on this device. Create a Home PV system in Solcast Toolkit and paste its rooftop_resource_id here.</Text>
       <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your key" secure />
-      <View style={styles.row}>
-        <Field label="Latitude" value={latitude} onChangeText={setLatitude} placeholder="-33.8567" keyboardType="numeric" half />
-        <Field label="Longitude" value={longitude} onChangeText={setLongitude} placeholder="151.2152" keyboardType="numeric" half />
-      </View>
-      <Field label="PV capacity (kW)" value={capacityKw} onChangeText={setCapacityKw} placeholder="5" keyboardType="numeric" />
-      <View style={styles.row}>
-        <Field label="Tilt (optional)" value={tilt} onChangeText={setTilt} placeholder="Auto" keyboardType="numeric" half />
-        <Field label="Azimuth (optional)" value={azimuth} onChangeText={setAzimuth} placeholder="Auto" keyboardType="numeric" half />
-      </View>
+      <Field label="Home PV rooftop resource ID" value={rooftopResourceId} onChangeText={setRooftopResourceId} placeholder="e.g. abc123..." />
       {!!message && <Text style={styles.message}>{message}</Text>}
       <Pressable onPress={() => void save()} style={styles.button}>
         <Text style={styles.buttonText}>SAVE & REFRESH</Text>

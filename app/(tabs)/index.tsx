@@ -19,11 +19,7 @@ const EMPTY_FORECAST: SolarForecast = {
 export default function HomeScreen() {
   const [forecast, setForecast] = useState<SolarForecast>(EMPTY_FORECAST);
   const [apiKey, setApiKey] = useState("");
-  const [latitude, setLatitude] = useState("-33.8567");
-  const [longitude, setLongitude] = useState("151.2152");
-  const [capacityKw, setCapacityKw] = useState("5");
-  const [tilt, setTilt] = useState("");
-  const [azimuth, setAzimuth] = useState("");
+  const [rooftopResourceId, setRooftopResourceId] = useState("");
   const [showSetup, setShowSetup] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -33,11 +29,7 @@ export default function HomeScreen() {
       const [config, savedForecast] = await Promise.all([loadSolarConfig(), loadLastForecast()]);
       if (config) {
         setApiKey(config.apiKey);
-        setLatitude(String(config.latitude));
-        setLongitude(String(config.longitude));
-        setCapacityKw(String(config.capacityKw));
-        setTilt(config.tilt === undefined ? "" : String(config.tilt));
-        setAzimuth(config.azimuth === undefined ? "" : String(config.azimuth));
+        setRooftopResourceId(config.rooftopResourceId);
         setShowSetup(false);
       } else {
         setShowSetup(true);
@@ -50,7 +42,7 @@ export default function HomeScreen() {
     setBusy(true);
     setMessage("");
     try {
-      const config = parseSolarConfig({ apiKey, latitude, longitude, capacityKw, tilt, azimuth });
+      const config = parseSolarConfig({ apiKey, rooftopResourceId });
       await saveSolarConfig(config);
       const result = await getSolarForecast(config, { force: true });
       setForecast(result.forecast);
@@ -118,17 +110,9 @@ export default function HomeScreen() {
           <View style={styles.setupCard}>
             <Text style={styles.setupKicker}>WIDGET CONFIGURATION</Text>
             <Text style={styles.setupTitle}>Connect your Solcast forecast.</Text>
-            <Text style={styles.setupCopy}>Your key is stored securely on this device. Location and system size are required for a meaningful kWh estimate. SolarCast uses the free-plan rooftop forecast and derives its sunshine icons from expected production.</Text>
+            <Text style={styles.setupCopy}>Your key is stored securely on this device. Create your Home PV system in Solcast Toolkit, then paste its rooftop_resource_id below.</Text>
             <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your API key" secure />
-            <View style={styles.formRow}>
-              <Field label="Latitude" value={latitude} onChangeText={setLatitude} placeholder="-33.8567" keyboardType="numeric" />
-              <Field label="Longitude" value={longitude} onChangeText={setLongitude} placeholder="151.2152" keyboardType="numeric" />
-            </View>
-            <Field label="PV capacity (kW)" value={capacityKw} onChangeText={setCapacityKw} placeholder="5" keyboardType="numeric" />
-            <View style={styles.formRow}>
-              <Field label="Tilt (optional)" value={tilt} onChangeText={setTilt} placeholder="Auto" keyboardType="numeric" />
-              <Field label="Azimuth (optional)" value={azimuth} onChangeText={setAzimuth} placeholder="Auto" keyboardType="numeric" />
-            </View>
+            <Field label="Home PV rooftop resource ID" value={rooftopResourceId} onChangeText={setRooftopResourceId} placeholder="e.g. abc123..." />
             <Pressable onPress={() => void refresh()} disabled={busy} style={styles.saveButton}>
               <Text style={styles.saveText}>{busy ? "CONNECTING…" : "SAVE & FETCH FORECAST"}</Text>
             </Pressable>

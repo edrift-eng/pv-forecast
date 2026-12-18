@@ -10,7 +10,7 @@ export async function loadSolarConfig(): Promise<SolarConfig | null> {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as SolarConfig;
-    if (!parsed.apiKey || !Number.isFinite(parsed.latitude) || !Number.isFinite(parsed.longitude)) return null;
+    if (!parsed.apiKey || !parsed.rooftopResourceId) return null;
     return parsed;
   } catch {
     return null;
@@ -41,25 +41,13 @@ export async function saveLastForecast(forecast: SolarForecast): Promise<void> {
 
 export function parseSolarConfig(input: {
   apiKey: string;
-  latitude: string;
-  longitude: string;
-  capacityKw: string;
-  tilt: string;
-  azimuth: string;
+  rooftopResourceId: string;
 }): SolarConfig {
   const apiKey = input.apiKey.trim();
-  const latitude = Number(input.latitude);
-  const longitude = Number(input.longitude);
-  const capacityKw = Number(input.capacityKw);
-  const tilt = input.tilt.trim() ? Number(input.tilt) : undefined;
-  const azimuth = input.azimuth.trim() ? Number(input.azimuth) : undefined;
+  const rooftopResourceId = input.rooftopResourceId.trim();
 
   if (!apiKey) throw new Error("Enter your Solcast API key.");
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) throw new Error("Latitude must be between -90 and 90.");
-  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) throw new Error("Longitude must be between -180 and 180.");
-  if (!Number.isFinite(capacityKw) || capacityKw <= 0) throw new Error("PV capacity must be greater than 0 kW.");
-  if (tilt !== undefined && (!Number.isFinite(tilt) || tilt < 0 || tilt > 90)) throw new Error("Tilt must be between 0 and 90 degrees.");
-  if (azimuth !== undefined && (!Number.isFinite(azimuth) || azimuth < -180 || azimuth > 180)) throw new Error("Azimuth must be between -180 and 180 degrees.");
+  if (!rooftopResourceId) throw new Error("Enter the rooftop_resource_id from your Solcast Home PV site.");
 
-  return { apiKey, latitude, longitude, capacityKw, tilt, azimuth };
+  return { apiKey, rooftopResourceId };
 }

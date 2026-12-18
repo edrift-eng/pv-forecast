@@ -14,12 +14,13 @@ SolarCast is an Android home-screen widget app that shows whole-day solar produc
 - Store the Solcast API key securely.
 - Long-pressing the Android widget must expose a reconfigurable configuration activity where the API key can be entered or updated.
 - Short-pressing the widget must open `https://toolkit.solcast.com.au/`.
-- The app must make the missing Solcast site inputs explicit: latitude, longitude, and PV system capacity are needed to calculate a rooftop PV production forecast, so they are included in the same configuration flow.
+- The free hobbyist configuration requires the API key and the `rooftop_resource_id` copied from a Home PV site in Solcast Toolkit.
 
 ## Data contract
 
-- Use `GET https://api.solcast.com.au/data/forecast/rooftop_pv_power` with hourly periods to calculate kWh from `pv_power_rooftop` in kW.
-- The free-plan path only requires `GET https://api.solcast.com.au/data/forecast/rooftop_pv_power`. The radiation/weather endpoint is optional because some free accounts receive a 403 for that product.
+- Use `GET https://api.solcast.com.au/rooftop_sites/{rooftop_resource_id}/forecasts` for the free hobbyist forecast.
+- Sum each returned interval’s `pv_estimate` in kW multiplied by its interval duration (30 minutes for the hobbyist response) into local calendar dates to calculate daily kWh. Do not expect the API to return whole-day totals.
+- The radiation/weather and commercial location-based forecast endpoints are not required for the free hobbyist plan.
 - Authenticate every request with `Authorization: Bearer <API_KEY>`.
 - Aggregate returned hourly records into local calendar dates for today and tomorrow.
 
