@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { aggregateForecasts, classifyMood } from "@/lib/solcast";
+import { aggregateForecasts, classifyMood, combineActualsAndForecasts } from "@/lib/solcast";
 
 describe("Solcast forecast aggregation", () => {
   it("sums hourly rooftop power into today and tomorrow kWh", () => {
@@ -45,5 +45,36 @@ describe("Solcast forecast aggregation", () => {
     );
 
     expect(result.today.kWh).toBe(3);
+  });
+
+  it("gives total daily production by adding elapsed actuals to remaining forecast", () => {
+    // Local midday, so the test is timezone-independent.
+    const now = new Date();
+    now.setHours(12, 0, 0, 0);
+    const at = (hour: number, minute = 0) => {
+      const date = new Date(now);
+      date.setHours(hour, minute, 0, 0);
+      return date.toISOString();
+    };
+    const actuals = [
+      // Elapsed this morning: 4 kW and 6 kW for 30 minutes each = 5 kWh.
+      { period_end: at(11), period: "PT30M", pv_estimate: 4 },
+      { period_end: at(11, 30), period: "PT30M", pv_estimate: 6 },
+      // Current interval also present in forecasts; must be counted once.
+      { period_end: at(12, 30), period: "PT30M", pv_estimate: 99 },
+    ];
+    const forecasts = [
+      // Elapsed interval in the forecast response is ignored.
+      { period_end: at(11, 30), period: "PT30M", pv_estimate: 99 },
+      // Remaining today: 6 kW and 4 kW for 30 minutes each = 5 kWh.
+      { period_end: at(12, 30), period: "PT30M", pv_estimate: 6 },
+      { period_end: at(13), period: "PT30M", pv_estimate: 4 },
+    ];
+
+    const combined = combineActualsAndForecasts(actuals, forecasts, now);
+    expect(combined.map((record) => record.pv_estimate)).toEqual([4, 6, 6, 4]);
+
+    const result = aggregateForecasts(combined, [], now);
+    expect(result.today.kWh).toBe(10);
   });
 });

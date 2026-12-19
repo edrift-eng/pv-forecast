@@ -16,7 +16,10 @@ type ForecastRecord = {
   precipitation_rate?: number;
 };
 
-type SolcastResponse = { forecasts?: ForecastRecord[] };
+type SolcastResponse = {
+  forecasts?: ForecastRecord[];
+  estimated_actuals?: ForecastRecord[];
+};
 
 export class SolcastError extends Error {
   status: number;
@@ -154,10 +157,46 @@ export function aggregateForecasts(
   return { today: makeDay(todayKey, 0), tomorrow: makeDay(tomorrowKey, 1), refreshedAt: new Date().toISOString() };
 }
 
-async function fetchForecast(
+/**
+ * Merge estimated actuals (elapsed intervals) with forecasts (future
+ * intervals) into one series per interval.
+ *
+ * The forecasts endpoint only returns intervals from the present onwards,
+ * so summing it alone gives today's *remaining* production, which shrinks
+ * all day towards zero at night. Adding the estimated actuals for the
+ * elapsed part of today gives the total daily production estimate.
+ * Intervals are keyed by period_end so an interval present in both
+ * responses is counted once: actuals win for elapsed intervals, forecasts
+ * win for future ones.
+ */
+export function combineActualsAndForecasts(
+  actuals: ForecastRecord[],
+  forecasts: ForecastRecord[],
+  now = new Date(),
+): ForecastRecord[] {
+  const byPeriodEnd = new Map<string, ForecastRecord>();
+  for (const record of actuals) {
+    if (!record.period_end) continue;
+    if (new Date(record.period_end).getTime() <= now.getTime()) {
+      byPeriodEnd.set(record.period_end, record);
+    }
+  }
+  for (const record of forecasts) {
+    if (!record.period_end) continue;
+    if (new Date(record.period_end).getTime() > now.getTime()) {
+      byPeriodEnd.set(record.period_end, record);
+    }
+  }
+  return [...byPeriodEnd.values()].sort((a, b) =>
+    String(a.period_end).localeCompare(String(b.period_end)),
+  );
+}
+
+async function fetchRecords(
   path: string,
   config: SolarConfig,
   params: Record<string, string | number | undefined>,
+  responseKey: keyof SolcastResponse,
 ): Promise<ForecastRecord[]> {
   const query = new URLSearchParams({
     format: "json",
@@ -181,16 +220,26 @@ async function fetchForecast(
     );
   }
   const body = (await response.json()) as SolcastResponse;
-  return body.forecasts ?? [];
+  return body[responseKey] ?? [];
 }
 
 export async function fetchSolarForecast(config: SolarConfig): Promise<SolarForecast> {
-  const powerRecords = await fetchForecast(
-    `/rooftop_sites/${encodeURIComponent(config.rooftopResourceId)}/forecasts`,
-    config,
-    {},
-  );
+  const sitePath = `/rooftop_sites/${encodeURIComponent(config.rooftopResourceId)}`;
   // Hobbyist accounts use a registered rooftop resource. Weather/radiation
   // and location-based commercial endpoints are not part of this free plan.
-  return aggregateForecasts(powerRecords, [], new Date());
+  // Forecasts cover from now onwards; estimated actuals cover the elapsed
+  // part of today, so together they give total daily production. That is
+  // two API requests per pull -- the 6-hour cache in solcast-service keeps
+  // that within the hobbyist allowance.
+  const [forecasts, actuals] = await Promise.all([
+    fetchRecords(`${sitePath}/forecasts`, config, {}, "forecasts"),
+    // If actuals are unavailable, fall back to forecast-only rather than
+    // failing the whole refresh; today will read as remaining production
+    // until the next successful pull.
+    fetchRecords(`${sitePath}/estimated_actuals`, config, { hours: 48 }, "estimated_actuals").catch(
+      () => [] as ForecastRecord[],
+    ),
+  ]);
+  const now = new Date();
+  return aggregateForecasts(combineActualsAndForecasts(actuals, forecasts, now), [], now);
 }
