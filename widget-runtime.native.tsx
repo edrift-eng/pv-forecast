@@ -6,10 +6,18 @@ import {
   requestWidgetUpdate,
 } from "react-native-android-widget";
 
-import { emptyForecast, renderSolarWidget } from "@/components/native-solar-widget";
+import { emptyForecast, renderSolarWidget, TOGGLE_DAY_ACTION } from "@/components/native-solar-widget";
 import type { SolarForecast } from "@/lib/solcast";
 import { getSolarForecast } from "@/lib/solcast-service";
-import { loadLastForecast, loadSolarConfig, parseSolarConfig, saveSolarConfig } from "@/lib/solarcast-storage";
+import {
+  clearWidgetDayOffset,
+  loadLastForecast,
+  loadSolarConfig,
+  loadWidgetDayOffset,
+  parseSolarConfig,
+  saveSolarConfig,
+  saveWidgetDayOffset,
+} from "@/lib/solarcast-storage";
 
 const WIDGET_NAMES = ["SolarCastSmall", "SolarCastMedium", "SolarCastLarge"];
 
@@ -70,6 +78,8 @@ function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any)
       // no cached forecast to fall back on, so stay on this screen and show
       // why instead of closing onto a placeholder that never fills in.
       const result = await getSolarForecast(config, { force: true });
+      // Back to today as the primary day after (re)configuring.
+      await clearWidgetDayOffset(widgetInfo.widgetId);
       // Synchronous draw of this exact widget, then every other size.
       renderWidget(renderSolarWidget(widgetInfo, result.forecast));
       await updateAllWidgets(result.forecast);
@@ -108,20 +118,31 @@ function Field({ label, value, onChangeText, placeholder, keyboardType = "defaul
 }
 
 registerWidgetConfigurationScreen(WidgetConfigurationScreen);
-registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, renderWidget }) => {
-  if (widgetAction === "WIDGET_DELETED") return;
+registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, clickAction, renderWidget }) => {
+  if (widgetAction === "WIDGET_DELETED") {
+    await clearWidgetDayOffset(widgetInfo.widgetId);
+    return;
+  }
+
+  // Small widget day flip: today is primary, tapping switches to tomorrow
+  // and back. The choice is stored per widget for the current date only.
+  let dayOffset = await loadWidgetDayOffset(widgetInfo.widgetId);
+  if (widgetAction === "WIDGET_CLICK" && clickAction === TOGGLE_DAY_ACTION) {
+    dayOffset = dayOffset === 0 ? 1 : 0;
+    await saveWidgetDayOffset(widgetInfo.widgetId, dayOffset).catch(() => undefined);
+  }
 
   // Android can display a newly-added provider before the headless JS task has
   // finished opening SecureStore or contacting Solcast. Draw a fully opaque
   // placeholder first so a slow headless task cannot leave a transparent tile.
   // (This handler is registered from index.ts, the JS entry point, so it
   // actually runs for launcher-initiated updates.)
-  renderWidget(renderSolarWidget(widgetInfo, emptyForecast()));
+  renderWidget(renderSolarWidget(widgetInfo, emptyForecast(), dayOffset));
 
   // A SecureStore failure must not kill the handler before it can draw
   // whatever it does have.
   const fallback = (await loadLastForecast().catch(() => null)) ?? emptyForecast();
-  renderWidget(renderSolarWidget(widgetInfo, fallback));
+  renderWidget(renderSolarWidget(widgetInfo, fallback, dayOffset));
 
   const config = await loadSolarConfig().catch(() => null);
   if (!config) {
@@ -129,9 +150,9 @@ registerWidgetTaskHandler(async ({ widgetInfo, widgetAction, renderWidget }) => 
   }
   try {
     const result = await getSolarForecast(config);
-    renderWidget(renderSolarWidget(widgetInfo, result.forecast));
+    renderWidget(renderSolarWidget(widgetInfo, result.forecast, dayOffset));
   } catch {
-    renderWidget(renderSolarWidget(widgetInfo, fallback));
+    renderWidget(renderSolarWidget(widgetInfo, fallback, dayOffset));
   }
 });
 

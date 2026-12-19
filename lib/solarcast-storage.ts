@@ -51,3 +51,43 @@ export function parseSolarConfig(input: {
 
   return { apiKey, rooftopResourceId };
 }
+
+// Which day a small widget is showing: 0 = today (primary), 1 = tomorrow.
+// Stored per widget instance, and only for the current local date, so a
+// widget flipped to tomorrow flips back to today overnight.
+function widgetDayKey(widgetId: number): string {
+  return `solarcast.widgetDay.${widgetId}`;
+}
+
+function localDateKey(now = new Date()): string {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(now);
+  const get = (type: string) => parts.find((part) => part.type === type)?.value ?? "00";
+  return `${get("year")}-${get("month")}-${get("day")}`;
+}
+
+export async function loadWidgetDayOffset(widgetId: number): Promise<0 | 1> {
+  try {
+    const raw = await SecureStore.getItemAsync(widgetDayKey(widgetId));
+    if (!raw) return 0;
+    const parsed = JSON.parse(raw) as { offset?: number; dateKey?: string };
+    return parsed.offset === 1 && parsed.dateKey === localDateKey() ? 1 : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export async function saveWidgetDayOffset(widgetId: number, offset: 0 | 1): Promise<void> {
+  await SecureStore.setItemAsync(
+    widgetDayKey(widgetId),
+    JSON.stringify({ offset, dateKey: localDateKey() }),
+    { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+  );
+}
+
+export async function clearWidgetDayOffset(widgetId: number): Promise<void> {
+  await SecureStore.deleteItemAsync(widgetDayKey(widgetId)).catch(() => undefined);
+}

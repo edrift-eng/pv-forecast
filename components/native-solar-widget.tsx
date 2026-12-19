@@ -100,7 +100,9 @@ function DayBlock({
   );
 }
 
-export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast) {
+export const TOGGLE_DAY_ACTION = "TOGGLE_DAY";
+
+export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast, dayOffset: 0 | 1 = 0) {
   "use no memo";
   // Layout by the placed shape, not just thresholds: the old logic stacked
   // the two days vertically in the wide-but-short medium widget (squeezing
@@ -113,6 +115,10 @@ export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast) {
   const size: DaySize = small ? "small" : wide && height < 200 ? "medium" : "large";
   const showMood = height >= 130;
   const showFooter = height >= 125;
+  // Small widget: today is primary; tapping flips to tomorrow and back.
+  // Android launchers own swipe gestures on widgets, so a tap is the
+  // reliable equivalent -- the footer says so and dots show which day.
+  const primary = dayOffset === 1 ? forecast.tomorrow : forecast.today;
 
   return (
     <FlexWidget
@@ -125,9 +131,13 @@ export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast) {
         flexDirection: "column",
         justifyContent: "space-between",
       }}
-      clickAction="OPEN_URI"
-      clickActionData={{ uri: SOLCAST_TOOLKIT_URL }}
-      accessibilityLabel="SolarCast forecast. Tap to open the Solcast Toolkit."
+      clickAction={small ? TOGGLE_DAY_ACTION : "OPEN_URI"}
+      clickActionData={small ? {} : { uri: SOLCAST_TOOLKIT_URL }}
+      accessibilityLabel={
+        small
+          ? "SolarCast forecast. Tap to switch between today and tomorrow."
+          : "SolarCast forecast. Tap to open the Solcast Toolkit."
+      }
     >
       <FlexWidget
         style={{
@@ -136,10 +146,34 @@ export function renderSolarWidget(info: WidgetInfo, forecast: SolarForecast) {
           flexGap: size === "large" ? 10 : 8,
         }}
       >
-        {DayBlock({ forecast: forecast.today, size, showMood })}
+        {DayBlock({ forecast: small ? primary : forecast.today, size, showMood })}
         {!small && DayBlock({ forecast: forecast.tomorrow, size, showMood })}
       </FlexWidget>
-      {showFooter && (
+      {showFooter && small && (
+        <FlexWidget
+          style={{
+            flexDirection: "row",
+            justifyContent: "space-between",
+            alignItems: "center",
+            marginTop: 7,
+          }}
+        >
+          <TextWidget
+            text={dayOffset === 1 ? "○●  Tap for today" : "●○  Tap for tomorrow"}
+            maxLines={1}
+            style={{ color: "#7890A8", fontSize: 10 }}
+          />
+          <FlexWidget
+            clickAction="OPEN_URI"
+            clickActionData={{ uri: SOLCAST_TOOLKIT_URL }}
+            accessibilityLabel="Open the Solcast Toolkit"
+            style={{ paddingHorizontal: 8, paddingVertical: 2 }}
+          >
+            <TextWidget text="↗" style={{ color: "#83E3C1", fontSize: 14 }} />
+          </FlexWidget>
+        </FlexWidget>
+      )}
+      {showFooter && !small && (
         <TextWidget
           text={refreshedLabel(forecast.refreshedAt)}
           maxLines={1}
