@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as Linking from "expo-linking";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { requestWidgetUpdate } from "react-native-android-widget";
 
@@ -23,6 +23,8 @@ export default function HomeScreen() {
   const [apiKey, setApiKey] = useState("");
   const [rooftopResourceId, setRooftopResourceId] = useState("");
   const [showSetup, setShowSetup] = useState(false);
+  const [showApiKeyHelp, setShowApiKeyHelp] = useState(false);
+  const scrollRef = useRef<ScrollView>(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
@@ -69,19 +71,27 @@ export default function HomeScreen() {
     }
   };
 
+  // The setup card lives at the bottom of the scroll view, so toggling it
+  // from the top-right button looked like the button did nothing. Open the
+  // card and scroll it into view.
+  const openSettings = () => {
+    setShowSetup(true);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 80);
+  };
+
   const updatedText = forecast.refreshedAt === new Date(0).toISOString()
     ? "Not refreshed yet"
     : `Last refresh · ${new Date(forecast.refreshedAt).toLocaleString()}`;
 
   return (
     <ScreenContainer style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.topline}>
           <View style={styles.brandLockup}>
             <View style={styles.sunMark}><Ionicons name="sunny" size={20} color={COLORS.navy} /></View>
             <Text style={styles.brand}>SOLARCAST</Text>
           </View>
-          <Pressable onPress={() => setShowSetup((value) => !value)} style={styles.settingsButton}>
+          <Pressable onPress={openSettings} style={styles.settingsButton} accessibilityLabel="Open Solcast settings">
             <Ionicons name="options-outline" size={19} color={COLORS.ink} />
           </Pressable>
         </View>
@@ -125,7 +135,21 @@ export default function HomeScreen() {
             <Text style={styles.setupKicker}>WIDGET CONFIGURATION</Text>
             <Text style={styles.setupTitle}>Connect your Solcast forecast.</Text>
             <Text style={styles.setupCopy}>Your key is stored securely on this device. Create your Home PV system in Solcast Toolkit, then paste its rooftop_resource_id below.</Text>
-            <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your API key" secure />
+            <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your API key" secure onHelpPress={() => setShowApiKeyHelp((value) => !value)} helpOpen={showApiKeyHelp} />
+            {showApiKeyHelp && (
+              <View style={styles.helpBox}>
+                <Text style={styles.helpTitle}>Getting a free Solcast API key</Text>
+                <Text style={styles.helpText}>1. Register a free Home User account at toolkit.solcast.com.au/register and confirm your email.</Text>
+                <Text style={styles.helpText}>2. On the dashboard, choose “Add your first Home PV system” and enter your location, AC/DC capacity, panel azimuth and tilt, installation date and efficiency factor, then save.</Text>
+                <Text style={styles.helpText}>3. Copy your API key from the account menu (your username, top right) → “Your API Key”, and paste it above.</Text>
+                <Text style={styles.helpText}>4. For the rooftop resource ID below, open “View site detail” for your system — the rooftop_resource_id is in the site summary.</Text>
+                <Text style={styles.helpText}>The free account allows up to 10 API requests a day; this app caches forecasts to stay within that.</Text>
+                <Pressable onPress={() => void Linking.openURL("https://toolkit.solcast.com.au/register")} style={styles.helpLink}>
+                  <Text style={styles.helpLinkText}>OPEN SOLCAST REGISTRATION</Text>
+                  <Ionicons name="arrow-up-right-box" size={15} color={COLORS.sun} />
+                </Pressable>
+              </View>
+            )}
             <Field label="Home PV rooftop resource ID" value={rooftopResourceId} onChangeText={setRooftopResourceId} placeholder="e.g. abc123..." />
             <Pressable onPress={() => void refresh()} disabled={busy} style={styles.saveButton}>
               <Text style={styles.saveText}>{busy ? "CONNECTING…" : "SAVE & FETCH FORECAST"}</Text>
@@ -145,10 +169,17 @@ export default function HomeScreen() {
   );
 }
 
-function Field({ label, value, onChangeText, placeholder, keyboardType = "default", secure = false }: any) {
+function Field({ label, value, onChangeText, placeholder, keyboardType = "default", secure = false, onHelpPress, helpOpen = false }: any) {
   return (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>{label}</Text>
+      <View style={styles.fieldLabelRow}>
+        <Text style={styles.fieldLabel}>{label}</Text>
+        {!!onHelpPress && (
+          <Pressable onPress={onHelpPress} hitSlop={8} accessibilityLabel={helpOpen ? "Hide API key help" : "How to get a Solcast API key"}>
+            <Ionicons name={helpOpen ? "information-circle" : "information-circle-outline"} size={17} color={COLORS.sun} />
+          </Pressable>
+        )}
+      </View>
       <TextInput value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#7890A8" keyboardType={keyboardType} secureTextEntry={secure} autoCapitalize="none" style={styles.input} />
     </View>
   );
@@ -180,7 +211,13 @@ const styles = StyleSheet.create({
   setupCopy: { color: COLORS.muted, fontSize: 13, lineHeight: 20, marginTop: 8, marginBottom: 14 },
   formRow: { flexDirection: "row", gap: 10 },
   field: { flex: 1, marginBottom: 12 },
-  fieldLabel: { color: COLORS.muted, fontSize: 11, fontWeight: "800", marginBottom: 6 },
+  fieldLabelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 6 },
+  fieldLabel: { color: COLORS.muted, fontSize: 11, fontWeight: "800" },
+  helpBox: { backgroundColor: COLORS.navy, borderColor: COLORS.line, borderWidth: 1, borderRadius: 14, padding: 14, marginBottom: 12 },
+  helpTitle: { color: COLORS.ink, fontSize: 13, fontWeight: "900", marginBottom: 8 },
+  helpText: { color: COLORS.muted, fontSize: 12, lineHeight: 18, marginBottom: 7 },
+  helpLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },
+  helpLinkText: { color: COLORS.sun, fontSize: 11, fontWeight: "900", letterSpacing: 0.8 },
   input: { color: COLORS.ink, backgroundColor: COLORS.navy, borderColor: COLORS.line, borderWidth: 1, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12 },
   saveButton: { backgroundColor: COLORS.sun, borderRadius: 14, alignItems: "center", paddingVertical: 14, marginTop: 3 },
   saveText: { color: COLORS.navy, fontSize: 12, fontWeight: "900", letterSpacing: 0.8 },

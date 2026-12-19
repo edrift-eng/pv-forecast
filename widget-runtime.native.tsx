@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import {
   registerWidgetConfigurationScreen,
   registerWidgetTaskHandler,
@@ -47,6 +47,7 @@ function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any)
   const [rooftopResourceId, setRooftopResourceId] = useState("");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [showApiKeyHelp, setShowApiKeyHelp] = useState(false);
 
   useEffect(() => {
     void (async () => {
@@ -96,6 +97,20 @@ function WidgetConfigurationScreen({ widgetInfo, renderWidget, setResult }: any)
       <Text style={styles.title}>Tune your sunshine.</Text>
       <Text style={styles.subtitle}>Your API key stays on this device. Create a Home PV system in Solcast Toolkit and paste its rooftop_resource_id here.</Text>
       <Field label="Solcast API key" value={apiKey} onChangeText={setApiKey} placeholder="Paste your key" secure />
+      <Pressable onPress={() => setShowApiKeyHelp((value) => !value)} hitSlop={6}>
+        <Text style={styles.helpToggle}>{showApiKeyHelp ? "Hide API key help" : "ⓘ How do I get a Solcast API key?"}</Text>
+      </Pressable>
+      {showApiKeyHelp && (
+        <View style={styles.helpBox}>
+          <Text style={styles.helpText}>1. Register a free Home User account at toolkit.solcast.com.au/register and confirm your email.</Text>
+          <Text style={styles.helpText}>2. On the dashboard, choose “Add your first Home PV system” and enter your location, AC/DC capacity, panel azimuth and tilt, installation date and efficiency factor, then save.</Text>
+          <Text style={styles.helpText}>3. Copy your API key from the account menu (your username, top right) → “Your API Key”, and paste it above.</Text>
+          <Text style={styles.helpText}>4. For the rooftop resource ID below, open “View site detail” for your system — the rooftop_resource_id is in the site summary.</Text>
+          <Pressable onPress={() => void Linking.openURL("https://toolkit.solcast.com.au/register")}>
+            <Text style={styles.helpLink}>OPEN SOLCAST REGISTRATION ↗</Text>
+          </Pressable>
+        </View>
+      )}
       <Field label="Home PV rooftop resource ID" value={rooftopResourceId} onChangeText={setRooftopResourceId} placeholder="e.g. abc123..." />
       {!!message && <Text style={styles.message}>{message}</Text>}
       <Pressable onPress={() => void save()} disabled={busy} style={styles.button}>
@@ -167,6 +182,10 @@ const styles = StyleSheet.create({
   label: { color: "#AAB7C8", fontSize: 11, fontWeight: "700", marginBottom: 6 },
   input: { backgroundColor: "#142B42", borderColor: "#27415B", borderRadius: 12, borderWidth: 1, color: "#F7F4EF", paddingHorizontal: 13, paddingVertical: 12 },
   message: { color: "#83E3C1", fontSize: 13, marginVertical: 8 },
+  helpToggle: { color: "#FFD166", fontSize: 13, fontWeight: "700", marginBottom: 12 },
+  helpBox: { backgroundColor: "#0D1B2A", borderColor: "#27415B", borderWidth: 1, borderRadius: 12, padding: 14, marginBottom: 12 },
+  helpText: { color: "#AAB7C8", fontSize: 13, lineHeight: 19, marginBottom: 7 },
+  helpLink: { color: "#FFD166", fontSize: 12, fontWeight: "900", letterSpacing: 0.8, marginTop: 4 },
   button: { alignItems: "center", backgroundColor: "#FFD166", borderRadius: 16, paddingVertical: 15, marginTop: 8 },
   buttonText: { color: "#0D1B2A", fontSize: 13, fontWeight: "900", letterSpacing: 1 },
   cancel: { alignItems: "center", paddingVertical: 16 },
